@@ -49,7 +49,11 @@ glob:pub styles = StyleSheet.create({
     "body": {"flex": 1},
     "topbar": {"flexDirection": "row", "alignItems": "center", "justifyContent": "space-between", "height": 36},
     "navText": {"fontSize": 15, "color": C["copy"]},
+    "skipButton": {"alignItems": "center", "justifyContent": "center", "paddingVertical": 8, "paddingHorizontal": 14, "borderRadius": 999, "backgroundColor": C["pill"]},
+    "skipText": {"fontSize": 12, "fontWeight": "700", "color": C["pillText"]},
+    "skipIcon": {"fontSize": 12, "lineHeight": 14, "color": C["copy"]},
     "counter": {"fontSize": 12, "color": C["copySoft"], "letterSpacing": 1.2},
+    "counterBottom": {"alignSelf": "flex-end", "paddingTop": 8, "paddingBottom": 4},
     "spacer": {"flex": 1, "minHeight": 24},
 
     # Intro screens

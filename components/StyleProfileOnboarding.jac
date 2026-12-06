@@ -351,7 +351,9 @@ def:pub StyleProfileOnboarding(
 
             <View style={styles.topbar}>
                 {(<Pressable onPress={lambda { go_back(); }} hitSlop={12}><Text style={styles.navText}>{"Cancel" if step == FIRST and initial else "←  Back"}</Text></Pressable>) if show_back else <View/>}
-                {(<Text style={styles.counter}>{str(number) + " / " + str(len(QUESTIONS))}</Text>) if is_question else <View/>}
+                {(<Pressable onPress={lambda { step = GENERATING; }} hitSlop={8} style={styles.skipButton}>
+                    <Text style={styles.skipText}>Skip all</Text>
+                </Pressable>) if is_question else <View/>}
             </View>
             {(<View style={styles.dots}>
                 {[<View key={q} style={[styles.dot, styles.dotDone if q in done_keys else {}, styles.dotNow if q == key else {}]}/> for q in QUESTIONS]}
@@ -500,6 +502,7 @@ def:pub StyleProfileOnboarding(
                     <PillButton label={button_label} disabled={not can_continue} on_press={lambda { if can_continue { step = step + 1; } }}/>
                     {(<Text style={styles.footnote}>{"Pick at least one to continue" if picks == 0 else " "}</Text>) if required else None}
                 </View>
+                {(<View style={styles.counterBottom}><Text style={styles.counter}>{str(number) + " / " + str(len(QUESTIONS))}</Text></View>) if is_question else None}
                 </View>
             </Reveal>}
 
