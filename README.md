@@ -225,8 +225,22 @@ identifier with `TYYLI_IOS_BUNDLE_ID` if the Apple Developer team has already
 reserved a different identifier.
 
 The generated Expo app is linked to the shared EAS project
-`@tyyli-apps-team/tyyli`. Run production iOS builds from
-`.jac/mobile-rn` after compiling the latest Jac client.
+`@tyyli-apps-team/tyyli`. Build and submit the latest production iOS app with:
+
+```bash
+./scripts/build_testflight.sh
+```
+
+Do not run EAS directly from `.jac/mobile-rn`. That directory is generated and
+excluded from Git, so EAS can otherwise upload the repository without the
+mobile `package.json`. The script compiles the latest Jac client, verifies the
+generated JavaScript, prepares a temporary standalone Expo project, builds it,
+and submits the successful build to TestFlight. To validate the archive layout
+without starting a cloud build, run:
+
+```bash
+./scripts/build_testflight.sh --inspect
+```
 
 Render sets `PORT` automatically. The container starts the API with
 `jac run --serve --no-client` and exposes `/openapi.json` as its health check.
