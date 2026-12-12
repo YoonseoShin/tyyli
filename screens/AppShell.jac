@@ -6,11 +6,12 @@ full-screen page opened on top.
 import from "@jac/mobui" { Keyboard, Platform, Text, View }
 import from ..components.StyleProfileOnboarding { StyleProfileOnboarding }
 import from ..components.TabBar { TabBar }
-import from ..models { CalendarEvent, ChatMessage, HistoryEntry, Outfit, WeatherInfo }
+import from ..models { CalendarEvent, ChatMessage, ChatSession, HistoryEntry, Outfit, WeatherInfo }
 import from ..photo_storage { clear_clothing_photos }
 import from ..services.ai_outfit_service { request_ai_outfit_recommendations }
 import from ..services.calendar_service { add_manual_events, clear_week_events, events_on, get_week_events, remove_event_occurrence, save_week_events }
 import from ..services.chat_service { send_chat_message }
+import from ..services.chat_session_store { load_chat_sessions, new_chat_id, save_chat_sessions }
 import from ..services.dates { date_key }
 import from ..services.history_store { clear_history, delete_history_entry, load_history, save_history_entry }
 import from ..services.outfit_pick_store { clear_daily_outfit_picks, load_daily_outfit_picks, save_daily_outfit_picks }
@@ -55,8 +56,13 @@ def:pub AppShell -> JsxElement {
         events: list[CalendarEvent] = [],
         tab: str = "home",
         route: str = "",
-        messages: list[ChatMessage] = [],
-        sending: bool = False,
+        chat_sessions: list[ChatSession] = [],
+        active_chat_id: str = "",
+        pending_chat_ids: list[str] = [],
+        chats_loaded: bool = False,
+        chat_error: str = "",
+        resetting: bool = False,
+        chat_writes: Ref[any] = Ref(),
         regenerating: bool = False,
         outfit_variation: int = 0,
         pick_index: int = 0,
@@ -100,6 +106,36 @@ def:pub AppShell -> JsxElement {
         outfit_variation = saved.variation;
     }
 
+    def start_new_chat {
+        active_chat_id = new_chat_id();
+    }
+
+    async def load_chats {
+        chat_error = "";
+        try {
+            chat_sessions = await load_chat_sessions();
+            active_chat_id = chat_sessions[0].session_id if chat_sessions else new_chat_id();
+            chats_loaded = True;
+        } except Exception {
+            chat_error = "Could not load your saved chats. Try again.";
+        }
+    }
+
+    # Apply changes in order so a reply or deletion uses the latest saved list.
+    async def write_chats(update: Callable[[list[ChatSession]], list[ChatSession]]) {
+        async def write {
+            current = chat_sessions;
+            updated = update(current);
+            if updated is current { return; }
+            await save_chat_sessions(updated);
+            chat_sessions = updated;
+        }
+        previous = chat_writes.current;
+        next_write = previous.then(write, write) if previous is not None else write();
+        chat_writes.current = next_write;
+        await next_write;
+    }
+
     async can with entry {
         prewarm_api();
         # While the keyboard is up, the shell shrinks by its height and the tab
@@ -110,6 +146,7 @@ def:pub AppShell -> JsxElement {
             Keyboard.addListener(show_event, lambda (e: any) { keyboard_height = e.endCoordinates.height; });
             Keyboard.addListener(hide_event, lambda (e: any) { keyboard_height = 0.0; });
         }
+        await load_chats();
         await reload();
         try {
             looks = await load_history();
@@ -196,19 +233,33 @@ def:pub AppShell -> JsxElement {
         }
     }
 
-    # The user wants to fix an earlier message: drop it and everything after it;
-    # the chat screen puts its text back into the input box.
-    def edit_message(index: int) {
-        if sending { return; }
-        messages = messages[:index];
+    async def delete_chats(session_id: str | None) -> bool {
+        if resetting or not chats_loaded { return False; }
+        chat_error = "";
+        try {
+            await write_chats(lambda (current: list[ChatSession]) {
+                return [] if session_id is None else [session for session in current if session.session_id != session_id];
+            });
+            if session_id is None or session_id == active_chat_id { start_new_chat(); }
+            return True;
+        } except Exception {
+            chat_error = "Could not delete the chat history. Try again.";
+            return False;
+        }
     }
 
     # Remove every piece of user-created data and return to first-run onboarding.
     # The installation ID and App Attest key stay intact because they secure API
     # access rather than representing user content.
     async def reset_app_data {
+        if resetting { return; }
+        resetting = True;
         load_error = "";
         try {
+            await write_chats(lambda (_current: list[ChatSession]) { return []; });
+            start_new_chat();
+            chats_loaded = True;
+            chat_error = "";
             await clear_week_events();
             await clear_history();
             await clear_daily_outfit_picks();
@@ -217,18 +268,18 @@ def:pub AppShell -> JsxElement {
 
             data = LocalUserData();
             events = [];
-            messages = [];
             ai_picks = [];
             looks = [];
             outfit_variation = 0;
             pick_index = 0;
             temperature_unit = "F";
-            sending = False;
             regenerating = False;
             route = "";
             tab = "home";
         } except Exception as e {
             load_error = "Could not reset all app data: " + str(e);
+        } finally {
+            resetting = False;
         }
     }
 
@@ -296,17 +347,49 @@ def:pub AppShell -> JsxElement {
         tab = "home";
     }
 
-    async def send_message(text: str) {
-        history = messages + [ChatMessage(role="user", text=text)];
-        messages = history;
-        sending = True;
+    async def complete_chat_reply(session_id: str, history: list[ChatMessage]) {
         try {
-            reply = await send_chat_message(history, data.clothes, data.profile, weather, events);
-            messages = history + [reply];
-        } except Exception as e {
-            messages = history + [ChatMessage(role="assistant", text="Something went wrong: " + str(e))];
+            if resetting or session_id not in [session.session_id for session in chat_sessions] { return; }
+            reply: ChatMessage;
+            try {
+                turns = [message for message in history if message.role != "error"];
+                reply = await send_chat_message(turns, data.clothes, data.profile, weather, events);
+            } except Exception {
+                reply = ChatMessage(role="error", text="The stylist couldn't reply. Edit and resend your message to try again.");
+            }
+            await write_chats(lambda (current: list[ChatSession]) {
+                # A chat may be deleted while the stylist is replying.
+                if session_id not in [session.session_id for session in current] { return current; }
+                completed = ChatSession(session_id=session_id, messages=history + [reply]);
+                return [completed if session.session_id == session_id else session for session in current];
+            });
+        } except Exception {
+            chat_error = "Could not save the stylist's reply. Try sending your message again.";
+        } finally {
+            pending_chat_ids = [chat_id for chat_id in pending_chat_ids if chat_id != session_id];
         }
-        sending = False;
+    }
+
+    async def send_message(session_id: str, text: str, edit_index: int | None) -> bool {
+        if not chats_loaded or resetting or not text or session_id != active_chat_id or session_id in pending_chat_ids { return False; }
+        pending_chat_ids = pending_chat_ids + [session_id];
+        chat_error = "";
+        saved = [session for session in chat_sessions if session.session_id == session_id];
+        history = saved[0].messages if saved else [];
+        if edit_index is not None { history = history[:edit_index]; }
+        history = history + [ChatMessage(role="user", text=text)];
+        try {
+            updated = ChatSession(session_id=session_id, messages=history);
+            await write_chats(lambda (current: list[ChatSession]) {
+                return [updated] + [session for session in current if session.session_id != session_id];
+            });
+        } except Exception {
+            pending_chat_ids = [chat_id for chat_id in pending_chat_ids if chat_id != session_id];
+            chat_error = "Could not save your message. Try again.";
+            return False;
+        }
+        complete_chat_reply(session_id, history);
+        return True;
     }
 
     if not loaded {
@@ -374,7 +457,20 @@ def:pub AppShell -> JsxElement {
                 on_wear={lambda (o: Outfit) { wear(o); }}
                 on_back={lambda { navigate("home"); }}
             />) if tab == "outfits" else None}
-            {(<ChatScreen messages={messages} sending={sending} clothes={data.clothes} on_send={lambda (t: str) { send_message(t); }} on_edit={lambda (i: int) { edit_message(i); }} keyboard_height={keyboard_height}/>) if tab == "chat" else None}
+            {(<ChatScreen
+                sessions={chat_sessions}
+                active_id={active_chat_id}
+                sending={active_chat_id in pending_chat_ids}
+                ready={chats_loaded and not resetting}
+                error={chat_error}
+                clothes={data.clothes}
+                keyboard_height={keyboard_height}
+                on_new={start_new_chat}
+                on_open={lambda (session_id: str) { active_chat_id = session_id; }}
+                on_delete={delete_chats}
+                on_send={send_message}
+                on_retry={load_chats}
+            />) if tab == "chat" else None}
             {(<HistoryScreen looks={looks} clothes={data.clothes} temperature_unit={unit} on_delete={lambda (look_id: str) { remove_look(look_id); }}/>) if tab == "history" else None}
             {(<ProfileScreen profile={data.profile} on_edit_profile={lambda { route = "onboarding"; }} on_reset={lambda { reset_app_data(); }}/>) if tab == "profile" else None}
         </View>

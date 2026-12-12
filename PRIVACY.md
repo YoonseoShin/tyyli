@@ -6,7 +6,7 @@ Tyyli is a personal styling app that helps you organize clothing and generate ou
 
 ## Information stored on your device
 
-Tyyli stores your closet photos, clothing details, style profile, saved schedules, outfit picks, and outfit history locally on your device. Tyyli does not require an account. You can delete individual closet items and history entries in the app, reset all app data from Profile, or remove the app to remove its local data.
+Tyyli stores your closet photos, clothing details, style profile, saved schedules, outfit picks, outfit history, and saved stylist chats locally on your device. Tyyli does not require an account. You can delete individual closet items or outfit history entries, delete one chat or all chats, or reset all app data from Profile. Uninstalling the app also removes its local data.
 
 ## Information used by AI features
 
@@ -14,7 +14,7 @@ When you choose an AI feature, Tyyli sends only the information needed to comple
 
 - a clothing photo for clothing analysis or visual product search;
 - clothing names and metadata, style preferences, weather, saved plans, and recent outfit history for outfit recommendations;
-- your question and relevant closet or profile context for the AI stylist; or
+- your question, recent messages from the open stylist chat, and relevant closet or profile context for the AI stylist; or
 - selected onboarding answers for a generated style identity.
 
 The Tyyli server uses Anthropic's Claude service for AI responses and SerpApi for visual product search. These services process the request to return results to the app. Tyyli does not use this information for advertising and does not sell personal information.
@@ -29,7 +29,7 @@ On supported Apple devices, Tyyli uses Apple's App Attest to confirm that paid A
 
 ## Data retention
 
-Closet data and profile data remain on your device until you delete them or uninstall the app. The Tyyli server processes AI inputs to answer the request and is not designed as cloud storage for your closet or profile. Short-lived security challenges expire automatically; limited usage counters may be retained long enough to enforce the configured request window. Third-party processors may retain data according to their own policies and legal obligations.
+Closet data, profile data, and saved chats remain on your device until you delete them or uninstall the app. The Tyyli server processes AI inputs to answer requests. Short-lived security challenges expire automatically; limited usage counters may be retained long enough to enforce the configured request window. Third-party processors may retain data according to their own policies and legal obligations.
 
 ## Children
 

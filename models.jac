@@ -81,6 +81,12 @@ obj:pub ChatMessage {
 }
 
 
+obj:pub ChatSession {
+    has session_id: str,
+        messages: list[ChatMessage] = [];
+}
+
+
 # One look the user marked as "Wearing Today", kept in the History tab.
 obj:pub HistoryEntry {
     has entry_id: str,

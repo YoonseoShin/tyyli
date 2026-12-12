@@ -115,7 +115,7 @@ def:pub ProfileScreen(
 
         {(<View style={[ui.card, {"gap": 12}]}>
             <Text style={ui.heading}>Reset data</Text>
-            <Text style={ui.muted}>This permanently deletes your profile, closet items and photos, schedules, outfit picks, and history from this device.</Text>
+            <Text style={ui.muted}>This permanently deletes your profile, closet items and photos, schedules, outfit picks, chat history, and outfit history from this device.</Text>
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Reset all app data"

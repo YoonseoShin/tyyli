@@ -9,6 +9,16 @@ import from .calendar_service { formality_label }
 import from .weather_service { describe_weather }
 
 
+# Match the server's MAX_HISTORY_TURNS while keeping the full thread on-device.
+glob CHAT_HISTORY_LIMIT: int = 20,
+     chat_authorization: any = None;
+
+
+async def _authorize_chat -> str {
+    return await get_feature_authorization("stylist-chat");
+}
+
+
 def _join(values: list[str]) -> str {
     return ", ".join(values) if values else "-";
 }
@@ -90,9 +100,13 @@ async def:pub send_chat_message(
     weather: WeatherInfo | None = None,
     events: list[CalendarEvent] = []
 ) -> ChatMessage {
-    turns = [StylistTurn(role=m.role, text=m.text) for m in history];
+    turns = [StylistTurn(role=m.role, text=m.text) for m in history[-CHAT_HISTORY_LIMIT:]];
     context = build_stylist_context(clothes, profile, weather, events);
-    authorization = await get_feature_authorization("stylist-chat");
+    # Separate chats can reply concurrently. Verify their App Attest signatures
+    # in order so a later assertion doesn't invalidate an earlier one.
+    authorization_request: any = chat_authorization.then(_authorize_chat, _authorize_chat) if chat_authorization is not None else _authorize_chat();
+    chat_authorization = authorization_request;
+    authorization = (await authorization_request) as str;
     reply: StylistReply = await chat_with_stylist(turns, context, authorization);
     known = [c.clothing_item_id for c in clothes];
     ids = [i for i in reply.clothing_item_ids if i in known];
