@@ -72,8 +72,7 @@ Your closet photos, profile, plans, and outfit history stay on your device.
 When you use an AI feature, Tyyli sends the information needed for that request
 to the server. [Privacy policy](https://github.com/YoonseoShin/tyyli/blob/release/PRIVACY.md)
 
-<details>
-<summary>Run from source with Expo Go</summary>
+## Run from source with Expo Go
 
 This section is for developers who want to run the `release` branch locally.
 The development launcher connects Expo Go to a Jac server on your computer.
@@ -100,5 +99,3 @@ if you also want to test online product lookup. Keep the values in the local
 
 Scan the QR code on your phone. Keep the terminal running while using Expo Go
 and press `Ctrl+C` when you're done.
-
-</details>
